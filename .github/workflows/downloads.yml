@@ -1,0 +1,40 @@
+name: Downloads melden in Discord
+
+# Elke dag om 18:00 (NL-tijd, ongeveer) komt er een bericht in je Discord-kanaal
+# met hoeveel keer CustomCrosshair.exe is gedownload.
+# Je kunt hem ook direct starten via Actions > Downloads melden in Discord > Run workflow.
+on:
+  schedule:
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  melden:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Downloads tellen en melden
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "Geen DISCORD_WEBHOOK_URL gevonden bij de secrets. Stap overgeslagen."
+            exit 0
+          fi
+          gh api "repos/${{ github.repository }}/releases?per_page=100" > releases.json
+          totaal=$(jq '[.[].assets[]? | select(.name=="CustomCrosshair.exe") | .download_count] | add // 0' releases.json)
+          nieuwste=$(jq -r '.[0].tag_name // "-"' releases.json)
+          nieuwste_dl=$(jq '[.[0].assets[]? | select(.name=="CustomCrosshair.exe") | .download_count] | add // 0' releases.json)
+          top=$(jq -r '[.[] | {t: .tag_name, d: ([.assets[]? | select(.name=="CustomCrosshair.exe") | .download_count] | add // 0)}] | sort_by(-.d) | .[0:3][] | "\(.t): \(.d)"' releases.json | paste -sd ', ' -)
+          jq -n \
+            --arg totaal "$totaal" --arg nieuwste "$nieuwste" --arg nd "$nieuwste_dl" --arg top "$top" \
+            '{embeds: [{title: "Downloads Custom Crosshair", color: 2271182,
+              fields: [
+                {name: "Totaal", value: $totaal, inline: true},
+                {name: ("Nieuwste (" + $nieuwste + ")"), value: $nd, inline: true},
+                {name: "Populairste versies", value: $top, inline: false}
+              ]}]}' > bericht.json
+          curl -sS -f -H "Content-Type: application/json" -d @bericht.json "$WEBHOOK"
