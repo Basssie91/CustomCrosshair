@@ -2694,6 +2694,239 @@ namespace CustomCrosshair
     }
 
     // ------------------------------------------------------------------ het menu
+    // ------------------------------------------------------------------ aim-trainer
+    public static class AimScores
+    {
+        static string FilePath { get { return Path.Combine(Settings.Dir, "aimscores.txt"); } }
+
+        public static string KeyFor(Settings s)
+        {
+            string st = (s.Style >= 0 && s.Style < Settings.StyleNames.Length) ? Settings.StyleNames[s.Style] : "Eigen";
+            return s.ActiveProfile + " (" + st + ")";
+        }
+
+        // Elke regel: sleutel|punten|treffers|nauwkeurigheid
+        public static List<string[]> All()
+        {
+            List<string[]> l = new List<string[]>();
+            try
+            {
+                if (File.Exists(FilePath))
+                    foreach (string line in File.ReadAllLines(FilePath))
+                    {
+                        string[] p = line.Split('|');
+                        if (p.Length == 4) l.Add(p);
+                    }
+            }
+            catch { }
+            l.Sort(delegate (string[] a, string[] b) { return Num(b[1]).CompareTo(Num(a[1])); });
+            return l;
+        }
+
+        static int Num(string t) { int v; return int.TryParse(t, out v) ? v : 0; }
+
+        // true als dit een nieuw record is voor deze crosshair
+        public static bool Save(string key, int points, int hits, int acc)
+        {
+            try
+            {
+                key = key.Replace("|", "");
+                List<string[]> all = All();
+                bool record = true;
+                for (int i = all.Count - 1; i >= 0; i--)
+                    if (all[i][0] == key)
+                    {
+                        if (Num(all[i][1]) >= points) record = false;
+                        all.RemoveAt(i);
+                    }
+                if (!record) { return false; }
+                all.Add(new string[] { key, points.ToString(), hits.ToString(), acc.ToString() });
+                List<string> lines = new List<string>();
+                foreach (string[] p in all) lines.Add(string.Join("|", p));
+                Directory.CreateDirectory(Settings.Dir);
+                File.WriteAllLines(FilePath, lines.ToArray());
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
+    public class AimTrainer : Form
+    {
+        static AimTrainer current;
+        public static void Open(Settings settings)
+        {
+            if (current != null && !current.IsDisposed) { current.Activate(); return; }
+            current = new AimTrainer(settings);
+            current.Show();
+        }
+
+        const int Duration = 30000;      // 30 seconden
+        const int Life = 1400;           // een bolletje blijft zo lang staan (ms)
+        const int Radius = 26;
+
+        Settings s;
+        Timer timer = new Timer();
+        Random rnd = new Random();
+        int state = 0;                   // 0 klaar, 1 bezig, 2 klaar met score
+        int startTick, spawnTick, lastSpawnTick;
+        int tx, ty;
+        bool hasTarget;
+        int hits, shots, misses, points, reactionSum;
+        int mx = -100, my = -100;
+        bool newRecord;
+        bool cursorHidden;
+        string key;
+
+        public AimTrainer(Settings settings)
+        {
+            s = settings;
+            FormBorderStyle = FormBorderStyle.None;
+            ClientSize = new Size(900, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(14, 14, 18);
+            TopMost = true;
+            ShowInTaskbar = false;
+            DoubleBuffered = true;
+            Text = "Aim-trainer";
+            Icon = AppIcon.MakeIcon(32);
+            key = AimScores.KeyFor(s);
+            timer.Interval = 10;
+            timer.Tick += delegate { Tick(); };
+            timer.Start();
+        }
+
+        void HideCursor() { if (!cursorHidden) { Cursor.Hide(); cursorHidden = true; } }
+        void ShowCursor() { if (cursorHidden) { Cursor.Show(); cursorHidden = false; } }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); HideCursor(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); ShowCursor(); }
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            timer.Stop(); ShowCursor(); base.OnFormClosed(e);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Escape) { Close(); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        void Start()
+        {
+            state = 1; hits = shots = misses = points = reactionSum = 0; newRecord = false;
+            startTick = Environment.TickCount;
+            key = AimScores.KeyFor(s);
+            Spawn();
+        }
+
+        void Spawn()
+        {
+            int m = Radius + 30;
+            tx = rnd.Next(m, ClientSize.Width - m);
+            ty = rnd.Next(m + 40, ClientSize.Height - m);
+            hasTarget = true;
+            spawnTick = Environment.TickCount;
+        }
+
+        void Finish()
+        {
+            state = 2; hasTarget = false;
+            int acc = shots > 0 ? (int)Math.Round(100.0 * hits / shots) : 0;
+            newRecord = hits > 0 && AimScores.Save(key, points, hits, acc);
+        }
+
+        void Tick()
+        {
+            if (state == 1)
+            {
+                int now = Environment.TickCount;
+                if (unchecked(now - startTick) >= Duration) { Finish(); }
+                else if (hasTarget && unchecked(now - spawnTick) >= Life) { misses++; Spawn(); }
+            }
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { mx = e.X; my = e.Y; base.OnMouseMove(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            if (state != 1) { Start(); return; }
+            shots++;
+            if (hasTarget)
+            {
+                int dx = e.X - tx, dy = e.Y - ty;
+                if (dx * dx + dy * dy <= Radius * Radius)
+                {
+                    int react = unchecked(Environment.TickCount - spawnTick);
+                    hits++; reactionSum += react;
+                    points += Math.Max(10, 150 - react / 10);
+                    Spawn();
+                }
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int W = ClientSize.Width, H = ClientSize.Height;
+            Color dim = Color.FromArgb(150, 150, 165);
+
+            using (Pen border = new Pen(Color.FromArgb(50, 50, 60)))
+                g.DrawRectangle(border, 0, 0, W - 1, H - 1);
+
+            if (state == 1)
+            {
+                int left = Math.Max(0, Duration - unchecked(Environment.TickCount - startTick));
+                Theme.Label(g, "Tijd: " + (left / 1000 + 1) + "s", Theme.Title, Color.White, new Rectangle(20, 8, 200, 30), TextFormatFlags.Left);
+                Theme.Label(g, "Punten: " + points + "   Treffers: " + hits, Theme.Title, Color.White, new Rectangle(W / 2 - 200, 8, 400, 30), TextFormatFlags.HorizontalCenter);
+                if (hasTarget)
+                {
+                    float age = Math.Min(1f, unchecked(Environment.TickCount - spawnTick) / (float)Life);
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(235, 255, (int)(70 + 140 * age), 70)))
+                        g.FillEllipse(b, tx - Radius, ty - Radius, Radius * 2, Radius * 2);
+                    using (SolidBrush b2 = new SolidBrush(Color.FromArgb(230, 20, 20, 24)))
+                        g.FillEllipse(b2, tx - Radius / 2, ty - Radius / 2, Radius, Radius);
+                    using (SolidBrush b3 = new SolidBrush(Color.FromArgb(240, 255, 255, 255)))
+                        g.FillEllipse(b3, tx - Radius / 5, ty - Radius / 5, Radius * 2 / 5, Radius * 2 / 5);
+                }
+            }
+            else if (state == 0)
+            {
+                Theme.Label(g, "Aim-trainer", Theme.Title, Color.White, new Rectangle(0, 150, W, 36), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, "Schiet zo veel mogelijk bolletjes in 30 seconden, met je eigen crosshair.", Theme.Normal, dim, new Rectangle(0, 192, W, 24), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, "Crosshair: " + key, Theme.Normal, dim, new Rectangle(0, 222, W, 24), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, "Klik om te beginnen  •  Esc om te sluiten", Theme.Bold, Color.White, new Rectangle(0, 280, W, 28), TextFormatFlags.HorizontalCenter);
+            }
+            else
+            {
+                int acc = shots > 0 ? (int)Math.Round(100.0 * hits / shots) : 0;
+                int avg = hits > 0 ? reactionSum / hits : 0;
+                Theme.Label(g, newRecord ? "Nieuw record!" : "Klaar!", Theme.Title, newRecord ? Color.FromArgb(245, 190, 40) : Color.White, new Rectangle(0, 50, W, 36), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, points + " punten", Theme.Title, Color.White, new Rectangle(0, 92, W, 30), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, hits + " treffers  •  " + acc + "% raak  •  " + avg + " ms gemiddeld  •  " + misses + " gemist", Theme.Normal, dim, new Rectangle(0, 126, W, 24), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, "Crosshair: " + key, Theme.Normal, dim, new Rectangle(0, 152, W, 24), TextFormatFlags.HorizontalCenter);
+
+                Theme.Label(g, "BESTE CROSSHAIRS", Theme.Tiny, dim, new Rectangle(W / 2 - 220, 200, 440, 20), TextFormatFlags.Left);
+                List<string[]> all = AimScores.All();
+                for (int i = 0; i < all.Count && i < 5; i++)
+                {
+                    Rectangle r = new Rectangle(W / 2 - 220, 224 + i * 28, 440, 26);
+                    bool me = all[i][0] == key;
+                    Theme.Label(g, (i + 1) + ".  " + all[i][0], Theme.Normal, me ? Color.White : dim, new Rectangle(r.X, r.Y, 300, r.Height), TextFormatFlags.Left);
+                    Theme.Label(g, all[i][1] + " pt  •  " + all[i][3] + "%", Theme.Normal, me ? Color.White : dim, new Rectangle(r.X + 280, r.Y, 160, r.Height), TextFormatFlags.Right);
+                }
+                Theme.Label(g, "Tip: verander je crosshair in het menu en probeer opnieuw om te vergelijken.", Theme.Tiny, dim, new Rectangle(0, 400, W, 22), TextFormatFlags.HorizontalCenter);
+                Theme.Label(g, "Klik om opnieuw te spelen  •  Esc om te sluiten", Theme.Bold, Color.White, new Rectangle(0, 440, W, 28), TextFormatFlags.HorizontalCenter);
+            }
+
+            if (mx >= 0 && my >= 0) Crosshair.Draw(g, s, mx, my);
+        }
+    }
+
     public class MenuForm : Form
     {
         Settings s; Overlay overlay;
@@ -2745,7 +2978,8 @@ namespace CustomCrosshair
             AddNav("\uE70F", "Eigen", 7, 3);
             AddNav("\uE8FD", "Profielen", 2, 4);
             AddNav("\uE713", "Instellingen", 3, 5);
-            AddNav("\uE895", "Updates", 4, 6);
+            AddNav("\uE7C9", "Oefenen", 9, 6);
+            AddNav("\uE895", "Updates", 4, 7);
 
             close = new CloseButton(delegate { Toggle(); });
             close.Location = new Point(ClientSize.Width - 46, 12);
@@ -3035,6 +3269,7 @@ namespace CustomCrosshair
             if (page == 0) { names = new string[] { "Stijl", "Vorm", "Positie", "Eigen" }; glyphs = new string[] { "\uE8A9", "\uE8B3", "\uE8AB", "\uE70F" }; }
             else if (page == 1) { names = new string[] { "Kleur" }; glyphs = new string[] { "\uE790" }; }
             else if (page == 2) { names = new string[] { "Profielen" }; glyphs = new string[] { "\uE8FD" }; }
+            else if (page == 9) { names = new string[] { "Oefenen" }; glyphs = new string[] { "\uE7C9" }; }
             else if (page == 4) { names = new string[] { "Updates" }; glyphs = new string[] { "\uE895" }; }
             else if (page == 5) { names = new string[] { "Uiterlijk" }; glyphs = new string[] { "\uE771" }; }
             else { names = new string[] { "Algemeen" }; glyphs = new string[] { "\uE713" }; }
@@ -3180,7 +3415,7 @@ namespace CustomCrosshair
         }
 
         bool showAllStyles = false;
-        static readonly int[] PageIds = new int[] { 0, 1, 6, 7, 2, 3, 4 };
+        static readonly int[] PageIds = new int[] { 0, 1, 6, 7, 2, 3, 9, 4 };
         string PageTitle(int p)
         {
             switch (p)
@@ -3193,6 +3428,7 @@ namespace CustomCrosshair
                 case 3: return "Instellingen";
                 case 4: return "Updates";
                 case 8: return "FiveM";
+                case 9: return "Oefenen";
                 default: return "";
             }
         }
@@ -3208,6 +3444,7 @@ namespace CustomCrosshair
                 case 3: return "Toetsen, schermen en hoe de app werkt";
                 case 4: return "Houd de app up-to-date";
                 case 8: return "Je favoriete servers, live spelers en snel joinen";
+                case 9: return "Test welke crosshair het best bij jou werkt";
                 default: return "";
             }
         }
@@ -3258,6 +3495,22 @@ namespace CustomCrosshair
                 else
                     vip.Add(new InfoRow("Word VIP in Bassie's Lounge voor geanimeerde crosshairs, exclusieve VIP-crosshairs, extra kleuren en een eigen plaatje.", 44));
                 cards.Add(vip);
+            }
+            else if (page == 9)
+            {
+                Card at = new Card("\uE7C9", "Aim-trainer", colW);
+                at.Add(new InfoRow("Schiet 30 seconden bolletjes met je eigen crosshair. Elke crosshair krijgt zijn eigen score, zo zie je welke bij jou het best werkt.", 44));
+                at.Add(new InfoRow("Huidige crosshair: " + AimScores.KeyFor(s), 22));
+                at.Add(new PrimaryButton("Start oefenen", delegate { AimTrainer.Open(s); }));
+                cards.Add(at);
+
+                Card sc = new Card("\uE734", "Beste scores", colW);
+                List<string[]> all = AimScores.All();
+                if (all.Count == 0) sc.Add(new InfoRow("Nog geen scores. Speel een rondje!", 22));
+                for (int i = 0; i < all.Count && i < 8; i++)
+                    sc.Add(new InfoRow((i + 1) + ".  " + all[i][0] + "  \u2014  " + all[i][1] + " punten, " + all[i][3] + "% raak", 22));
+                if (all.Count > 0) sc.Add(new LinkRow("Vernieuwen  \u21BB", delegate { Rebuild(); }));
+                cards.Add(sc);
             }
             else if (page == 8)
             {
@@ -4479,10 +4732,9 @@ fetch('/cancel');}
     // ------------------------------------------------------------------ updates via GitHub
     public static class Updater
     {
-        public const string Version = "1.19.4";
+        public const string Version = "1.20.0";
         public static readonly string[] Notes = new string[] {
-            "De app gebruikt minder CPU, vooral met RGB of animaties",
-            "Je muis wordt alleen nog afgeluisterd als de hitmarker aan staat (geen extra werk bij elke muisbeweging)" };
+            "Nieuw: Aim-trainer (tab Oefenen). Schiet bolletjes met je eigen crosshair en zie welke crosshair de beste score geeft" };
         const string Repo = "Basssie91/CustomCrosshair";
         static bool busy = false;
         static bool forcing = false;
