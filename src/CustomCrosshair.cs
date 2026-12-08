@@ -4117,9 +4117,8 @@ namespace CustomCrosshair
                 string nm = gn.Success ? gn.Groups[1].Value : (un.Success ? un.Groups[1].Value : null);
                 if (nm != null) { try { nm = System.Text.RegularExpressions.Regex.Unescape(nm); } catch { } DiscordName = nm; }
                 System.Text.RegularExpressions.Match roles = System.Text.RegularExpressions.Regex.Match(json, "\"roles\"\\s*:\\s*\\[([^\\]]*)\\]");
-                bool has = roles.Success && roles.Groups[1].Value.Contains("\"" + RoleId + "\"");
                 IsVip = roles.Success && roles.Groups[1].Value.Contains("\"" + VipRoleId + "\"");
-                if (!has) return Result.NoRole;
+                // Alleen lid zijn van de server is genoeg (geen crosshair-rol nodig)
                 s.DiscordVerifiedUntil = Now + 7 * 24 * 3600;
                 s.Save();
                 return Result.Ok;
