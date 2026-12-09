@@ -4060,6 +4060,7 @@ namespace CustomCrosshair
         public const string ShareChannelId = "1574500346192199770";
         public const string RoleId = "1574492909690949712";
         public const string VipRoleId = "1569446905874743316";
+        public const string OwnerId = "1057307298894196756";   // owner: altijd VIP
         public static bool IsVip = false;
         public const string Invite = "https://discord.gg/DaVBmyWxkD";
         const int Port = 53682;
@@ -4116,7 +4117,9 @@ namespace CustomCrosshair
                 string nm = gn.Success ? gn.Groups[1].Value : (un.Success ? un.Groups[1].Value : null);
                 if (nm != null) { try { nm = System.Text.RegularExpressions.Regex.Unescape(nm); } catch { } DiscordName = nm; }
                 System.Text.RegularExpressions.Match roles = System.Text.RegularExpressions.Regex.Match(json, "\"roles\"\\s*:\\s*\\[([^\\]]*)\\]");
-                IsVip = roles.Success && roles.Groups[1].Value.Contains("\"" + VipRoleId + "\"");
+                System.Text.RegularExpressions.Match uid = System.Text.RegularExpressions.Regex.Match(json, "\"user\"\\s*:\\s*\\{[^}]*?\"id\"\\s*:\\s*\"(\\d+)\"");
+                bool owner = uid.Success && uid.Groups[1].Value == OwnerId;
+                IsVip = owner || (roles.Success && roles.Groups[1].Value.Contains("\"" + VipRoleId + "\""));
                 // Alleen lid zijn van de server is genoeg (geen crosshair-rol nodig)
                 s.DiscordVerifiedUntil = Now + 7 * 24 * 3600;
                 s.Save();
