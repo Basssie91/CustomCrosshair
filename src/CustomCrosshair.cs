@@ -4062,9 +4062,8 @@ namespace CustomCrosshair
         public const string VipRoleId = "1569446905874743316";
         public static bool IsVip = false;
         public const string Invite = "https://discord.gg/DaVBmyWxkD";
-        public const string TicketUrl = "https://discord.com/channels/1569304769242075238/1569313268680368192";
         const int Port = 53682;
-        public enum Result { Ok, NotMember, NoRole, NeedLogin, Error }
+        public enum Result { Ok, NotMember, NeedLogin, Error }
         public static string DiscordName = null;
         public static string LastError = "";
 
@@ -4290,11 +4289,6 @@ fetch('/cancel');}
                     text = "Custom Crosshair is alleen voor leden van onze Discord-server. Join de server en klik daarna op Opnieuw controleren.";
                     SetMain("Server joinen"); SetSecond("Opnieuw controleren");
                     break;
-                case DiscordGate.Result.NoRole:
-                    title = "Je hebt nog geen toegang";
-                    text = "Je zit in de server, maar je hebt de rol voor Custom Crosshair nog niet. Maak een ticket aan om toegang aan te vragen.";
-                    SetMain("Ticket aanmaken"); SetSecond("Opnieuw controleren");
-                    break;
                 case DiscordGate.Result.Error:
                     title = "Er ging iets mis";
                     text = DiscordGate.LastError + " Controleer je internet en probeer het opnieuw.";
@@ -4319,7 +4313,6 @@ fetch('/cancel');}
         {
             if (busy) return;
             if (state == DiscordGate.Result.NotMember) { DiscordGate.Open(DiscordGate.Invite); return; }
-            if (state == DiscordGate.Result.NoRole) { DiscordGate.Open(DiscordGate.TicketUrl); return; }
             if (state == DiscordGate.Result.Error) { Recheck(); return; }
             DoLogin();
         }
