@@ -4478,11 +4478,11 @@ fetch('/cancel');}
     // ------------------------------------------------------------------ updates via GitHub
     public static class Updater
     {
-        public const string Version = "1.20.1";
+        public const string Version = "1.20.2";
         public static readonly string[] Notes = new string[] {
-            "De Aim-trainer is weer weggehaald",
-            "De app gebruikt minder CPU, vooral met RGB of animaties",
-            "Je muis wordt alleen nog afgeluisterd als de hitmarker aan staat (geen extra werk bij elke muisbeweging)" };
+            "Je hebt geen Discord-rol meer nodig: alleen in de server zitten is genoeg",
+            "Zit je nog niet in de server? Dan krijg je direct de join-link",
+            "Geen foutmelding meer als Discord even te druk is (foutcode 429)" };
         const string Repo = "Basssie91/CustomCrosshair";
         static bool busy = false;
         static bool forcing = false;
