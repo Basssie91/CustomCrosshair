@@ -4522,11 +4522,11 @@ fetch('/cancel');}
     // ------------------------------------------------------------------ updates via GitHub
     public static class Updater
     {
-        public const string Version = "1.20.2";
+        public const string Version = "1.21.0";
         public static readonly string[] Notes = new string[] {
-            "Je hebt geen Discord-rol meer nodig: alleen in de server zitten is genoeg",
-            "Zit je nog niet in de server? Dan krijg je direct de join-link",
-            "Geen foutmelding meer als Discord even te druk is (foutcode 429)" };
+            "Nieuwe vormen: Open cirkel, Dubbele ring, Omgekeerde T, Dubbele chevron en Donut",
+            "Nieuwe RGB-stijlen voor VIP's: Neon, Lava en IJs",
+            "De owner heeft automatisch VIP-toegang" };
         const string Repo = "Basssie91/CustomCrosshair";
         static bool busy = false;
         static bool forcing = false;
