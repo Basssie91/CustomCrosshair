@@ -4130,6 +4130,13 @@ namespace CustomCrosshair
                     int code = (int)resp.StatusCode;
                     if (code == 404) { IsVip = false; return Result.NotMember; }
                     if (code == 401 || code == 403) { s.DiscordToken = ""; s.DiscordExpires = 0; s.Save(); return Result.NeedLogin; }
+                    if (code == 429)
+                    {
+                        // Discord zegt "even rustig aan": al eerder gecontroleerd = gewoon doorlaten
+                        if (RecentlyVerified(s)) return Result.Ok;
+                        LastError = "Discord is even druk (te veel pogingen).";
+                        return Result.Error;
+                    }
                     LastError = "Discord gaf foutcode " + code + ".";
                 }
                 else LastError = "Geen verbinding met Discord.";
