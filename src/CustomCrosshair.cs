@@ -30,7 +30,7 @@ namespace CustomCrosshair
         public bool Rgb = false;
         public bool VipGlow = false;               // VIP: zachte gloed om VIP-crosshairs
         public int Anim = 0;      // VIP: 0 geen, 1 ademen, 2 draaien, 3 hartslag
-        public int RgbMode = 0;   // VIP: 0 regenboog, 1 zonsondergang, 2 oceaan, 3 goud
+        public int RgbMode = 0;   // VIP: 0 regenboog, 1 zonsondergang, 2 oceaan, 3 goud, 4 neon, 5 lava, 6 ijs
         public bool TwoColor = false;              // VIP: punt in een andere kleur
         public Color DotColor = Color.White;
         public bool Hitmarker = false;             // VIP: flitsje bij klikken (zelf aanzetten)
@@ -65,7 +65,8 @@ namespace CustomCrosshair
             "X", "X + punt", "Vierkant", "Vierkant + punt", "Driehoek", "Pijl", "Hoeken", "Boog",
             "Plaatje", "Getekend",
             "Ruit", "Ruit + punt", "Dubbele cirkel", "Cirkel + kruis", "Ster", "Haakjes", "Vier stippen",
-            "Pro", "Fade", "Split", "Vizier", "Caps", "Chevron", "Glow dot", "Ster+" };
+            "Pro", "Fade", "Split", "Vizier", "Caps", "Chevron", "Glow dot", "Ster+",
+            "Open cirkel", "Dubbele ring", "Omgekeerde T", "Dubbele chevron", "Donut" };
         public static bool IsVipStyle(int st) { return st >= 23 && st <= 30; }
         public const int StyleImage = 14, StylePixels = 15, Grid = 25;
 
@@ -132,7 +133,7 @@ namespace CustomCrosshair
                 case "Hitmarker": Hitmarker = v == "True"; break;
                 case "GoldMenu": GoldMenu = v == "True"; break;
                 case "MenuRgb": MenuRgb = v == "True"; break;
-                case "RgbMode": if (ok) RgbMode = Math.Max(0, Math.Min(3, n)); break;
+                case "RgbMode": if (ok) RgbMode = Math.Max(0, Math.Min(6, n)); break;
                 case "RgbSpeed": if (ok) RgbSpeed = Math.Max(1, Math.Min(10, n)); break;
                 case "MonitorName": MonitorName = v; break;
                 case "ActiveProfile": if (v.Length > 0) ActiveProfile = v; break;
@@ -460,6 +461,9 @@ namespace CustomCrosshair
             {
                 if (s.RgbMode == 1) return Palette(new Color[] { Color.FromArgb(255, 150, 30), Color.FromArgb(240, 60, 110), Color.FromArgb(150, 60, 220) });
                 if (s.RgbMode == 2) return Palette(new Color[] { Color.FromArgb(0, 220, 255), Color.FromArgb(30, 100, 255), Color.FromArgb(0, 200, 170) });
+                if (s.RgbMode == 4) return Palette(new Color[] { Color.FromArgb(255, 20, 200), Color.FromArgb(20, 240, 255), Color.FromArgb(120, 255, 40) });
+                if (s.RgbMode == 5) return Palette(new Color[] { Color.FromArgb(255, 40, 0), Color.FromArgb(255, 140, 0), Color.FromArgb(255, 220, 40), Color.FromArgb(200, 20, 0) });
+                if (s.RgbMode == 6) return Palette(new Color[] { Color.FromArgb(210, 245, 255), Color.FromArgb(110, 200, 255), Color.FromArgb(255, 255, 255), Color.FromArgb(60, 140, 230) });
                 return Palette(new Color[] { Color.FromArgb(255, 200, 40), Color.FromArgb(255, 240, 160), Color.FromArgb(220, 150, 20) });
             }
             float h = (Hue % 360f) / 60f;
@@ -661,7 +665,7 @@ namespace CustomCrosshair
             int h = t / 2;
             int st = s.Style;
             bool cross = st == 0 || st == 2 || st == 5 || st == 19 || st == 20;
-            bool dot = st == 1 || st == 2 || st == 4 || st == 7 || st == 9 || st == 13 || st == 17 || st == 23 || st == 24 || st == 25 || st == 26 || st == 27 || st == 28 || st == 30;
+            bool dot = st == 1 || st == 2 || st == 4 || st == 7 || st == 9 || st == 13 || st == 17 || st == 23 || st == 24 || st == 25 || st == 26 || st == 27 || st == 28 || st == 30 || st == 32;
             bool diamond = st == 16 || st == 17;
             bool dblCircle = st == 18;
             bool brackets = st == 21;
@@ -824,6 +828,43 @@ namespace CustomCrosshair
                     g.DrawLine(p, cx - gap, cy, cx - gap - len, cy);
                     g.DrawLine(p, cx, cy + gap, cx, cy + gap + len);
                     g.DrawLine(p, cx, cy - gap, cx, cy - gap - len);
+                }
+                if (st == 31)
+                {
+                    // Open cirkel: vier stukjes boog met gaten ertussen
+                    for (int k = 0; k < 4; k++) g.DrawArc(p, cx - r, cy - r, r * 2, r * 2, k * 90 + 20, 50);
+                }
+                if (st == 32)
+                {
+                    // Dubbele ring + punt
+                    g.DrawEllipse(p, cx - r, cy - r, r * 2, r * 2);
+                    int rb = r + t * 2 + 3;
+                    g.DrawEllipse(p, cx - rb, cy - rb, rb * 2, rb * 2);
+                }
+                if (st == 33)
+                {
+                    // Omgekeerde T: kruis zonder onderkant
+                    using (SolidBrush tb = new SolidBrush(color))
+                    {
+                        Box(g, tb, cx + gap, cy - h, len, t, grow);
+                        Box(g, tb, cx - gap - len, cy - h, len, t, grow);
+                        Box(g, tb, cx - h, cy - gap - len, t, len, grow);
+                    }
+                }
+                if (st == 34)
+                {
+                    // Dubbele chevron: twee dakjes boven elkaar
+                    int cw2 = Math.Max(3, len / 2 + 1);
+                    float top2 = cy + Math.Max(3, gap + 1);
+                    g.DrawLines(p, new PointF[] { new PointF(cx - cw2, top2 + cw2), new PointF(cx, top2), new PointF(cx + cw2, top2 + cw2) });
+                    float off2 = cw2 * 0.8f + t + 1;
+                    g.DrawLines(p, new PointF[] { new PointF(cx - cw2, top2 + cw2 + off2), new PointF(cx, top2 + off2), new PointF(cx + cw2, top2 + cw2 + off2) });
+                }
+                if (st == 35)
+                {
+                    // Donut: dikke gevulde ring
+                    using (Pen dp = new Pen(color, Math.Max(2, t * 2 + 1) + grow * 2))
+                        g.DrawEllipse(dp, cx - r, cy - r, r * 2, r * 2);
                 }
                 if (st == 26)
                 {
@@ -1775,7 +1816,7 @@ namespace CustomCrosshair
         static readonly int[][] Items = new int[][] {
             new int[] { 0, 2, 1, 5, 20, 22 },
             new int[] { 6, 7, 8, 9, 16, 17, 10 },
-            new int[] { 11, 12, 21, 13 },
+            new int[] { 11, 12, 21, 13, 31, 32, 33, 34, 35 },
             new int[] { 23, 24, 25, 26, 27, 28, 29, 30 } };
         string[] groups; int[][] items; int headH; int minW;
         List<int> tileStyle = new List<int>();
@@ -3456,7 +3497,7 @@ namespace CustomCrosshair
                 }));
                 L.Add(new ToggleRow("\uE706", "RGB-modus", s.Rgb, v => { s.Rgb = v; Changed(); }));
                 if (DiscordGate.IsVip)
-                    L.Add(new ChoiceRow("\uE734", "RGB-stijl (VIP)", new string[] { "Regenboog", "Zonsondergang", "Oceaan", "Goud" }, s.RgbMode, v => { s.RgbMode = v; Changed(); }));
+                    L.Add(new ChoiceRow("\uE734", "RGB-stijl (VIP)", new string[] { "Regenboog", "Zonsondergang", "Oceaan", "Goud", "Neon", "Lava", "IJs" }, s.RgbMode, v => { s.RgbMode = v; Changed(); }));
                 if (DiscordGate.IsVip)
                 {
                     L.Add(new ToggleRow("\uE734", "Punt in een andere kleur (VIP)", s.TwoColor, v => { s.TwoColor = v; Changed(); Rebuild(); }));
